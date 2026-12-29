@@ -1,10 +1,31 @@
-import 'jasmine';
-import { BootstrapOptions, bootstrap, bootstrapPromise } from '../../src';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	BootstrapOptions,
+	bootstrap,
+	bootstrapPromise,
+	defaultOptions,
+} from '../../src';
+
+function waitForBootstrap(options: BootstrapOptions): Promise<void> {
+	return new Promise((resolve, reject) => {
+		bootstrap({
+			...options,
+			onFinally: () =>
+				Promise.resolve()
+					.then(() => options.onFinally?.())
+					.then(() => resolve(), reject),
+		});
+	});
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe('BootstrapOptions', () => {
 	it('accepts a register function', () => {
 		const options: Partial<BootstrapOptions> = {
-			register: async () => {}
+			register: async () => {},
 		};
 
 		expect(options.register).toBeDefined();
@@ -12,7 +33,7 @@ describe('BootstrapOptions', () => {
 
 	it('accepts a run function', () => {
 		const options: Partial<BootstrapOptions> = {
-			run: async () => {}
+			run: async () => {},
 		};
 
 		expect(options.run).toBeDefined();
@@ -20,15 +41,15 @@ describe('BootstrapOptions', () => {
 
 	it('accepts an option to exit after completion', () => {
 		const options: Partial<BootstrapOptions> = {
-			shouldExitOnError: true
+			shouldExitOnError: true,
 		};
 
-		expect(options.shouldExitOnError).toBeTrue();
+		expect(options.shouldExitOnError).toBe(true);
 	});
 
-	it('accepts a error callback', () => {
+	it('accepts an error callback', () => {
 		const options: Partial<BootstrapOptions> = {
-			errorHandler: async () => {}
+			errorHandler: async () => {},
 		};
 
 		expect(options.errorHandler).toBeDefined();
@@ -36,137 +57,163 @@ describe('BootstrapOptions', () => {
 });
 
 describe('bootstrap', () => {
-	it('runs and awaits the register function', () => {
-		let registered = null;
-
-		bootstrap({
-			shouldExitOnError: false,
-			register: async () => (new Promise((accept) => {
-				setTimeout(() => {
-					registered = true;
-					accept();
-				}, 10);
-			})),
-			run: async () => expect(registered).toBeTrue(),
+	it('runs and awaits the register function', async () => {
+		let registered = false;
+		let registeredAtRun = false;
+		const run = vi.fn(() => {
+			registeredAtRun = registered;
 		});
+
+		await waitForBootstrap({
+			shouldExitOnError: false,
+			register: () =>
+				new Promise<void>((resolve) => {
+					setTimeout(() => {
+						registered = true;
+						resolve();
+					}, 10);
+				}),
+			run,
+		});
+
+		expect(run).toHaveBeenCalledOnce();
+		expect(registeredAtRun).toBe(true);
 	});
 
-	it('runs the error handler if an error is thrown from register()', () => {
-		bootstrap({
+	it('runs the error handler if an error is thrown from register()', async () => {
+		const error = new Error('test');
+		const run = vi.fn();
+		const errorHandler = vi.fn();
+
+		await waitForBootstrap({
 			shouldExitOnError: false,
 			register: async () => {
-				throw new Error('test');
+				throw error;
 			},
-			run: async () => {},
-			errorHandler: (e) => expect(e.message).toBe('test')
+			run,
+			errorHandler,
 		});
+
+		expect(errorHandler).toHaveBeenCalledExactlyOnceWith(error);
+		expect(run).not.toHaveBeenCalled();
 	});
 
-	it('runs the error handler if an error is thrown from run()', () => {
-		bootstrap({
+	it('runs the error handler if an error is thrown from run()', async () => {
+		const error = new Error('test');
+		const errorHandler = vi.fn();
+
+		await waitForBootstrap({
 			shouldExitOnError: false,
 			register: async () => {},
 			run: async () => {
-				throw new Error('test');
+				throw error;
 			},
-			errorHandler: (e) => expect(e.message).toBe('test')
+			errorHandler,
 		});
+
+		expect(errorHandler).toHaveBeenCalledExactlyOnceWith(error);
 	});
 
 	it('can run without a register function', async () => {
-		const returned = await new Promise<string>(accept => {
-			bootstrap({
-				shouldExitOnError: false,
-				run: async () => {
-					accept('done');
-				}
-			});
+		const run = vi.fn();
+
+		await waitForBootstrap({
+			shouldExitOnError: false,
+			run,
 		});
 
-		expect(returned).toBe('done');
+		expect(run).toHaveBeenCalledOnce();
 	});
 
 	it('can run with a synchronous register function', async () => {
-		const returned = await new Promise<string>(accept => {
-			bootstrap({
-				shouldExitOnError: false,
-				register: async () => {},
-				run: async () => {
-					accept('done');
-				}
-			});
+		const register = vi.fn();
+		const run = vi.fn();
+
+		await waitForBootstrap({
+			shouldExitOnError: false,
+			register,
+			run,
 		});
 
-		expect(returned).toBe('done');
+		expect(register).toHaveBeenCalledOnce();
+		expect(run).toHaveBeenCalledOnce();
+		expect(register).toHaveBeenCalledBefore(run);
 	});
 
-	it('can call a onComplete method', async () => {
-		const returned = await new Promise<string>(accept => {
-			bootstrap({
-				shouldExitOnError: false,
-				register: async () => { },
-				run: async () => { },
-				onComplete: async () => {
-					accept('done');
-				}
-			});
+	it('can call an onComplete method', async () => {
+		const onComplete = vi.fn();
+
+		await waitForBootstrap({
+			shouldExitOnError: false,
+			register: async () => {},
+			run: async () => {},
+			onComplete,
 		});
 
-		expect(returned).toBe('done');
+		expect(onComplete).toHaveBeenCalledOnce();
 	});
 
-	it('can call a onFinally method', async () => {
-		const returned = await new Promise<string>(accept => {
-			bootstrap({
-				shouldExitOnError: false,
-				register: async () => { },
-				run: async () => { },
-				onFinally: async () => {
-					accept('done');
-				}
-			});
+	it('can call an onFinally method', async () => {
+		const onFinally = vi.fn();
+
+		await waitForBootstrap({
+			shouldExitOnError: false,
+			register: async () => {},
+			run: async () => {},
+			onFinally,
 		});
 
-		expect(returned).toBe('done');
+		expect(onFinally).toHaveBeenCalledOnce();
 	});
 
 	it('logs to console if no error handler is provided', async () => {
-		spyOn(console, 'error');
+		const error = new Error('test');
+		const run = vi.fn();
+		const { error: originalConsoleError } = console;
 
-		bootstrap({
+		expect(defaultOptions.errorHandler).toBe(originalConsoleError);
+		const consoleError = vi
+			.spyOn(console, 'error')
+			.mockImplementation(() => {});
+		vi.spyOn(defaultOptions, 'errorHandler').mockImplementation(consoleError);
+
+		await waitForBootstrap({
 			shouldExitOnError: false,
 			register: async () => {
-				throw new Error('test');
+				throw error;
 			},
-			run: async () => {
-				expect(console.error).toHaveBeenCalled();
-			}
+			run,
 		});
+
+		expect(consoleError).toHaveBeenCalledExactlyOnceWith(error);
+		expect(run).not.toHaveBeenCalled();
 	});
 });
 
 describe('bootstrap async', () => {
 	it('awaits the register function', async () => {
-		let hasBeenCalled = null;
+		let hasBeenCalled = false;
 
-		await bootstrapPromise(async () => {
-			return new Promise(accept => {
-				setTimeout(() => {
-					hasBeenCalled = true;
+		await bootstrapPromise(
+			() =>
+				new Promise<void>((resolve) => {
+					setTimeout(() => {
+						hasBeenCalled = true;
+						resolve();
+					}, 10);
+				})
+		);
 
-					accept();
-				}, 10);
-			});
-		});
-
-		expect(hasBeenCalled).toBeTrue();
+		expect(hasBeenCalled).toBe(true);
 	});
 
 	it('rejects if register throws', async () => {
-		await expectAsync(bootstrapPromise(
-			async () => {
-				throw new Error();
-			}
-		)).toBeRejected();
+		const error = new Error('test');
+
+		await expect(
+			bootstrapPromise(async () => {
+				throw error;
+			})
+		).rejects.toBe(error);
 	});
 });
