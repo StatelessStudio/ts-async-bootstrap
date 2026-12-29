@@ -35,7 +35,7 @@ async function errorHandler(e): Promise<void> {
 bootstrap({
 	register: setup,
 	run: main,
-	errorHandler: errorHandler
+	errorHandler: errorHandler,
 });
 ```
 

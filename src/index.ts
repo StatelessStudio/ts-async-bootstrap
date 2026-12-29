@@ -41,12 +41,12 @@ export interface BootstrapOptions {
  * Default options
  */
 export const defaultOptions: BootstrapOptions = {
-	register: null,
-	run: null,
+	run: () => {},
 	onComplete: () => {},
 	onFinally: () => {},
 	shouldExitOnError: true,
-	errorHandler: console.error
+	// eslint-disable-next-line no-console
+	errorHandler: console.error,
 };
 
 export class Bootstrap {
@@ -74,6 +74,7 @@ export class Bootstrap {
 	/**
 	 * onError runs when the run function throws an exception (.catch())
 	 */
+	// eslint-disable-next-line no-console
 	protected onError: ErrorHandlerFunction = console.error;
 
 	/**
@@ -107,7 +108,7 @@ export class Bootstrap {
 			this.setTeardown(options.teardown);
 		}
 
-		if (options.shouldExitOnError !== null) {
+		if (options.shouldExitOnError !== undefined) {
 			this.shouldExitOnError = options.shouldExitOnError;
 		}
 
@@ -162,7 +163,7 @@ export class Bootstrap {
 
 		this.isBooted = false;
 
-		Promise.resolve(this.teardown()).finally(() => process.exit(code));
+		void Promise.resolve(this.teardown()).finally(() => process.exit(code));
 	}
 
 	public setRegister(register: RunFunction): void {
@@ -229,7 +230,7 @@ export function bootstrap(options: BootstrapOptions): Bootstrap {
 export async function bootstrapPromise(register: RunFunction): Promise<void> {
 	const b = new Bootstrap({
 		register: register,
-		run: async () => {}
+		run: async () => {},
 	});
 
 	return await b.bootAsync();
