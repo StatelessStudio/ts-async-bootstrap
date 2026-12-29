@@ -1,3 +1,11 @@
+/**
+ * Export the public library here.
+ *
+ * See docs/guides/public-exports.md for
+ *  detailed conventions on naming, export patterns,
+ *  and package.json configuration.
+ */
+
 export type RunFunction = () => void | number | Promise<void | number>;
 export type BootstrapFunction = RunFunction; // Deprecated, TODO: Remove in v3
 export type ErrorHandlerFunction = (e: Error) => void | Promise<void>;
@@ -35,8 +43,8 @@ export interface BootstrapOptions {
 export const defaultOptions: BootstrapOptions = {
 	register: null,
 	run: null,
-	onComplete: () => { },
-	onFinally: () => { },
+	onComplete: () => {},
+	onFinally: () => {},
 	shouldExitOnError: true,
 	errorHandler: console.error
 };
@@ -51,17 +59,17 @@ export class Bootstrap {
 	 * Register function runs before entrypoint, and is useful
 	 *	for setting up services etc
 	 */
-	protected register: RunFunction = async () => { };
+	protected register: RunFunction = async () => {};
 
 	/**
 	 * Teardown function runs before the application exits
 	 */
-	protected teardown: RunFunction = async () => { };
+	protected teardown: RunFunction = async () => {};
 
 	/**
 	 * onComplete runs when the run function returns (.then())
 	 */
-	protected onComplete: RunFunction = async () => { };
+	protected onComplete: RunFunction = async () => {};
 
 	/**
 	 * onError runs when the run function throws an exception (.catch())
@@ -71,7 +79,7 @@ export class Bootstrap {
 	/**
 	 * onFinally runs when the run function stops (.finally())
 	 */
-	protected onFinally: RunFunction = async () => { };
+	protected onFinally: RunFunction = async () => {};
 
 	/**
 	 * @internal
@@ -119,7 +127,7 @@ export class Bootstrap {
 		Promise.resolve(this.register ? this.register() : null)
 			.then(async () => await Promise.resolve(run()))
 			.then(async () => await Promise.resolve(this.onComplete()))
-			.catch(async e => {
+			.catch(async (e) => {
 				// Handle or log the error
 				await Promise.resolve(this.onError(e));
 
@@ -218,12 +226,10 @@ export function bootstrap(options: BootstrapOptions): Bootstrap {
  *
  * @param register Register function
  */
-export async function bootstrapPromise(
-	register: RunFunction
-): Promise<void> {
+export async function bootstrapPromise(register: RunFunction): Promise<void> {
 	const b = new Bootstrap({
 		register: register,
-		run: async () => { },
+		run: async () => {}
 	});
 
 	return await b.bootAsync();
