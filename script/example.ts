@@ -1,11 +1,12 @@
+/* eslint-disable no-console */
 import { Bootstrap } from '../src';
 
 export class AppBootstrap extends Bootstrap {
-	register = () => {
+	override register = async () => {
 		console.log('Registering...');
 	};
 
-	teardown = () => {
+	override teardown = async () => {
 		console.log('Teardown...');
 	};
 }

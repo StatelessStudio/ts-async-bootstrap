@@ -35,7 +35,7 @@ async function errorHandler(e): Promise<void> {
 bootstrap({
 	register: setup,
 	run: main,
-	errorHandler: errorHandler
+	errorHandler: errorHandler,
 });
 ```
 
@@ -47,11 +47,11 @@ import { Bootstrap } from 'ts-async-bootstrap';
 class AppBootstrap extends Bootstrap {
 	register = () => {
 		// TODO: Setup some stuff!
-	}
+	};
 
 	onError = (e: Error) => {
 		// TODO: Log some stuff!
-	}
+	};
 }
 
 async function main(): Promise<void> {
@@ -60,7 +60,6 @@ async function main(): Promise<void> {
 
 export const app = new AppBootstrap();
 app.boot(main);
-
 ```
 
 ## Lifecycle
@@ -80,10 +79,21 @@ After the run function completes, the `onComplete` method will be called.
 ### Error
 
 If an exception is thrown or a promise is rejected during register or run, the errorHandler function will be called.
+
 - If `shouldExitOnError` is true (default), the application will exit with a non-zero exit code
 - If `errorHandler` is not set, `console.error` will be used to log the error
 - If the error occured in the register function, the run function will not be called
 
 ### Finally
 
-Regardless of success or fail, `onFinally` will run after `onComplete` or `errorHandler`.
+# Regardless of success or fail, `onFinally` will run after `onComplete` or `errorHandler`.
+
+## Contributing
+
+- [Contributing Guide](./CONTRIBUTING.md)
+- [Setup Guide](./docs/contributing/setup.md)
+- [Development Guide](./docs/contributing/development.md)
+
+## License
+
+Licensed under the [MIT License](LICENSE.md).
